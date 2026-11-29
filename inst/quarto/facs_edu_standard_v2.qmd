@@ -63,20 +63,34 @@ h3 { margin-top: 1.7rem; }
 library(facspseudocolor)
 source(system.file("quarto", "_report-setup.R", package = "facspseudocolor"), local = TRUE)
 analysis <- facs_report_input(params$config, params$analysis_rds)
+# Quarto locks `params`, so the documented `report:` configuration block cannot
+# be written back into it. Resolve the effective settings into a separate list
+# and read from that everywhere below. A `report:` key that is absent leaves the
+# corresponding `params` default in place, so a block may set only what it needs.
+report_params <- as.list(params)
 if (!is.null(analysis$config$report)) {
   report_config <- analysis$config$report
   all_events_dir <- report_config$all_events_dir
-  if (!grepl("^/", all_events_dir) &&
-      is.character(params$config) && length(params$config) == 1L &&
-      !is.na(params$config) && nzchar(params$config)) {
-    all_events_dir <- file.path(dirname(normalizePath(params$config, mustWork = FALSE)),
-                                all_events_dir)
+  if (!is.null(all_events_dir)) {
+    if (!grepl("^/", all_events_dir) &&
+        is.character(params$config) && length(params$config) == 1L &&
+        !is.na(params$config) && nzchar(params$config)) {
+      all_events_dir <- file.path(dirname(normalizePath(params$config, mustWork = FALSE)),
+                                  all_events_dir)
+    }
+    report_params$flowjo_all_events_dir <- all_events_dir
   }
-  params$flowjo_all_events_dir <- all_events_dir
-  params$flowjo_dna_height_channel <- report_config$dna_height_channel
-  params$show_apex_comparison_toggle <- report_config$show_apex_comparison_toggle
-  params$show_phase_gate_toggle <- report_config$show_phase_gate_toggle
-  params$embed_pseudocolor_pdf_downloads <- report_config$embed_pseudocolor_pdf_downloads
+  for (key in c("dna_height_channel", "show_apex_comparison_toggle",
+                "show_phase_gate_toggle", "embed_pseudocolor_pdf_downloads")) {
+    value <- report_config[[key]]
+    if (is.null(value)) next
+    target <- if (identical(key, "dna_height_channel")) {
+      "flowjo_dna_height_channel"
+    } else {
+      key
+    }
+    report_params[[target]] <- value
+  }
 }
 is_model_derived <- identical(analysis$config$gating$mode, "model_experimental")
 model_profile <- if (is_model_derived) analysis$config$gating$profile else NULL
@@ -86,7 +100,7 @@ model_gate_inputs <- NULL
 model_all_events <- NULL
 flowjo_all_events <- NULL
 if (is_model_derived) {
-  model_manifest_path <- params$model_gate_manifest
+  model_manifest_path <- report_params$model_gate_manifest
   if (is.null(model_manifest_path) && is_documented_profile) {
     model_manifest_path <- analysis$config$gating$manifest
   }
@@ -97,21 +111,21 @@ if (is_model_derived) {
     analysis, model_manifest_path
   )
   model_all_events <- attr(model_gate_inputs, "all_events")
-} else if (!is.null(params$model_gate_manifest)) {
+} else if (!is.null(report_params$model_gate_manifest)) {
   stop("`model_gate_manifest` may be supplied only with model-derived gating.")
 }
 if (!is_model_derived) {
-  if (is.null(params$flowjo_all_events_dir)) {
+  if (is.null(report_params$flowjo_all_events_dir)) {
     stop("`flowjo_all_events_dir` is required for FlowJo-mode reports: the ",
          "Single Cells gating card must show DNA-H versus DNA-A with ",
          "Single Cells shaded over all acquisition events, which requires ",
          "an explicit all-events export (see `python/export_flowjo_all_events.py` ",
          "and the `flowjo_dna_height_channel` parameter).")
   }
-  if (!is.character(params$flowjo_dna_height_channel) ||
-      length(params$flowjo_dna_height_channel) != 1L ||
-      is.na(params$flowjo_dna_height_channel) ||
-      !nzchar(params$flowjo_dna_height_channel)) {
+  if (!is.character(report_params$flowjo_dna_height_channel) ||
+      length(report_params$flowjo_dna_height_channel) != 1L ||
+      is.na(report_params$flowjo_dna_height_channel) ||
+      !nzchar(report_params$flowjo_dna_height_channel)) {
     stop("`flowjo_dna_height_channel` is required with `flowjo_all_events_dir`.")
   }
   prefixes <- as.character(analysis$sample_manifest$prefix)
@@ -131,14 +145,14 @@ if (!is_model_derived) {
     stop("FlowJo all-events sample configuration differs from report sample order.")
   }
   names(configured_fcs) <- configured_prefixes
-  paths <- file.path(params$flowjo_all_events_dir,
+  paths <- file.path(report_params$flowjo_all_events_dir,
                      paste0(prefixes, "_all_events.csv"))
   missing_paths <- paths[!file.exists(paths)]
   if (length(missing_paths)) {
     stop("Missing explicit FlowJo all-events display file(s): ",
          paste(basename(missing_paths), collapse = ", "))
   }
-  root <- normalizePath(params$flowjo_all_events_dir, mustWork = TRUE)
+  root <- normalizePath(report_params$flowjo_all_events_dir, mustWork = TRUE)
   path_info <- file.info(paths)
   if (any(!file_test("-f", paths)) || any(path_info$isdir) ||
       any(nzchar(Sys.readlink(paths))) ||
@@ -165,34 +179,34 @@ report <- build_edu_pseudocolor_output_contract(analysis)
 overview <- facs_report_edu_overview(analysis)
 qc_sections <- facs_report_edu_qc_sections(analysis, report)
 all_conditions <- facs_report_edu_responsive_groups(
-  analysis, report, params$max_condition_columns, params$min_panel_width
+  analysis, report, report_params$max_condition_columns, report_params$min_panel_width
 )
 apex_comparison <- NULL
 apex_conditions <- NULL
-if (isTRUE(params$show_apex_comparison_toggle)) {
+if (isTRUE(report_params$show_apex_comparison_toggle)) {
   apex_comparison <- facs_report_edu_apex_comparison(analysis, report)
   apex_conditions <- facs_report_edu_responsive_groups(
     analysis, apex_comparison$report,
-    params$max_condition_columns, params$min_panel_width
+    report_params$max_condition_columns, report_params$min_panel_width
   )
 }
 phase_comparison <- NULL
 phase_conditions <- NULL
 apex_phase_comparison <- NULL
 apex_phase_conditions <- NULL
-if (isTRUE(params$show_phase_gate_toggle)) {
+if (isTRUE(report_params$show_phase_gate_toggle)) {
   phase_comparison <- facs_report_edu_phase_gate_comparison(analysis, report)
   phase_conditions <- facs_report_edu_responsive_groups(
     analysis, phase_comparison$report,
-    params$max_condition_columns, params$min_panel_width
+    report_params$max_condition_columns, report_params$min_panel_width
   )
-  if (isTRUE(params$show_apex_comparison_toggle)) {
+  if (isTRUE(report_params$show_apex_comparison_toggle)) {
     apex_phase_comparison <- facs_report_edu_phase_gate_comparison(
       analysis, apex_comparison$report
     )
     apex_phase_conditions <- facs_report_edu_responsive_groups(
       analysis, apex_phase_comparison$report,
-      params$max_condition_columns, params$min_panel_width
+      report_params$max_condition_columns, report_params$min_panel_width
     )
   }
 }
@@ -225,7 +239,7 @@ if (is_model_derived) {
 } else {
   cat('<div class="report-card report-alert"><strong>FlowJo workspace gates re-evaluated by FlowKit.</strong> The saved FlowJo gate definitions supply population membership, but the export is not necessarily event-identical to a native FlowJo CSV export. Review the export count audit and provenance before treating it as an exact FlowJo reproduction.</div>\n')
 }
-if (isTRUE(params$embed_pseudocolor_pdf_downloads)) {
+if (isTRUE(report_params$embed_pseudocolor_pdf_downloads)) {
   cat('<div class="report-card report-alert"><strong>Embedded vector-PDF downloads enabled.</strong> These downloads increase the HTML file size and preserve plotted event coordinates at higher fidelity than the overview images. Share this report only where that experimental-data detail is approved.</div>\n')
 }
 ```
@@ -236,22 +250,22 @@ if (isTRUE(params$embed_pseudocolor_pdf_downloads)) {
 #| label: all-condition-matrix
 #| results: asis
 embedded_pdf_total_bytes <- 0
-embedded_pdf_max_total_bytes <- if (isTRUE(params$show_phase_gate_toggle)) {
+embedded_pdf_max_total_bytes <- if (isTRUE(report_params$show_phase_gate_toggle)) {
   96 * 1024^2
 } else {
   64 * 1024^2
 }
 all_canvas_pdf_links <- NULL
-if (isTRUE(params$embed_pseudocolor_pdf_downloads)) {
+if (isTRUE(report_params$embed_pseudocolor_pdf_downloads)) {
   canvas_reports <- list(plain = report)
-  if (isTRUE(params$show_apex_comparison_toggle)) {
+  if (isTRUE(report_params$show_apex_comparison_toggle)) {
     canvas_reports$apex <- apex_comparison$report
   }
-  if (isTRUE(params$show_phase_gate_toggle)) {
+  if (isTRUE(report_params$show_phase_gate_toggle)) {
     canvas_reports$phase <- phase_comparison$report
   }
-  if (isTRUE(params$show_apex_comparison_toggle) &&
-      isTRUE(params$show_phase_gate_toggle)) {
+  if (isTRUE(report_params$show_apex_comparison_toggle) &&
+      isTRUE(report_params$show_phase_gate_toggle)) {
     canvas_reports$apex_phase <- apex_phase_comparison$report
   }
   canvas_filenames <- c(
@@ -262,7 +276,7 @@ if (isTRUE(params$embed_pseudocolor_pdf_downloads)) {
   )
   canvas_links <- lapply(names(canvas_reports), function(variant) {
     canvas <- facs_report_edu_all_panels_canvas(
-      canvas_reports[[variant]], params$max_condition_columns
+      canvas_reports[[variant]], report_params$max_condition_columns
     )
     link <- facs_report_embedded_plot_pdf_link(
       canvas$plot, canvas_filenames[[variant]],
@@ -321,7 +335,7 @@ for (group in overview_groups$groups) {
     if (!is.na(card$prefix)) {
       cat('<p class="sample-caption">Sample: ',
           facs_report_heading_label(card$prefix), '</p>\n', sep = "")
-      if (isTRUE(params$embed_pseudocolor_pdf_downloads) &&
+      if (isTRUE(report_params$embed_pseudocolor_pdf_downloads) &&
           isTRUE(include_downloads)) {
         variant <- switch(
           id_prefix,
@@ -366,35 +380,35 @@ for (group in overview_groups$groups) {
   cat(':::\n')
 }
 }
-if (isTRUE(params$show_apex_comparison_toggle) ||
-    isTRUE(params$show_phase_gate_toggle)) {
+if (isTRUE(report_params$show_apex_comparison_toggle) ||
+    isTRUE(report_params$show_phase_gate_toggle)) {
   cat('<div class="apex-controls">\n')
-  if (isTRUE(params$show_apex_comparison_toggle)) cat('<button type="button" id="apex-overview-toggle" class="apex-toggle" aria-pressed="false">Show apex comparison lines</button>\n')
-  if (isTRUE(params$show_phase_gate_toggle)) cat('<button type="button" id="phase-gate-toggle" class="phase-toggle" aria-pressed="false">Show cell-cycle gate boxes</button>\n')
+  if (isTRUE(report_params$show_apex_comparison_toggle)) cat('<button type="button" id="apex-overview-toggle" class="apex-toggle" aria-pressed="false">Show apex comparison lines</button>\n')
+  if (isTRUE(report_params$show_phase_gate_toggle)) cat('<button type="button" id="phase-gate-toggle" class="phase-toggle" aria-pressed="false">Show cell-cycle gate boxes</button>\n')
   if (!is.null(all_canvas_pdf_links)) cat(all_canvas_pdf_links, "\n", sep = "")
   cat('</div>\n')
-  if (isTRUE(params$show_apex_comparison_toggle)) cat('<span id="apex-line-legend" hidden><span class="apex-line-key apex-reference-key"></span>Configured reference apex <span class="apex-line-key apex-sample-key"></span>Current acquisition apex</span>\n')
-  if (isTRUE(params$show_phase_gate_toggle)) cat('<span id="phase-gate-legend" hidden>Dashed labeled outlines show the established G1, Early S, Mid S, Late S, and G2/M display gates.</span>\n')
+  if (isTRUE(report_params$show_apex_comparison_toggle)) cat('<span id="apex-line-legend" hidden><span class="apex-line-key apex-reference-key"></span>Configured reference apex <span class="apex-line-key apex-sample-key"></span>Current acquisition apex</span>\n')
+  if (isTRUE(report_params$show_phase_gate_toggle)) cat('<span id="phase-gate-legend" hidden>Dashed labeled outlines show the established G1, Early S, Mid S, Late S, and G2/M display gates.</span>\n')
   cat('<div id="overview-plain" class="apex-view">\n')
   render_overview_groups(all_conditions, "overview-card")
   cat('</div>\n')
-  if (isTRUE(params$show_apex_comparison_toggle)) {
+  if (isTRUE(report_params$show_apex_comparison_toggle)) {
     cat('<div id="overview-apex" class="apex-view" hidden>\n')
     render_overview_groups(apex_conditions, "apex-overview-card")
     cat('</div>\n')
   }
-  if (isTRUE(params$show_phase_gate_toggle)) {
+  if (isTRUE(report_params$show_phase_gate_toggle)) {
     cat('<div id="overview-phase" class="apex-view" hidden>\n')
     render_overview_groups(phase_conditions, "phase-overview-card")
     cat('</div>\n')
   }
-  if (isTRUE(params$show_apex_comparison_toggle) &&
-      isTRUE(params$show_phase_gate_toggle)) {
+  if (isTRUE(report_params$show_apex_comparison_toggle) &&
+      isTRUE(report_params$show_phase_gate_toggle)) {
     cat('<div id="overview-apex-phase" class="apex-view" hidden>\n')
     render_overview_groups(apex_phase_conditions, "apex-phase-overview-card")
     cat('</div>\n')
   }
-  if (isTRUE(params$show_apex_comparison_toggle)) {
+  if (isTRUE(report_params$show_apex_comparison_toggle)) {
   cat('<div id="apex-values" hidden>\n')
   cat('<h3>Apex comparison values</h3>\n')
   cat('<p>The apex is the mode of log10 positive background-subtracted EdU signal within the configured normalized-DNA window. Both values are translated by the destination panel\'s display-only offset when drawn, so the line separation remains the background-subtracted apex difference and does not alter quantitative results.</p>\n')
@@ -581,7 +595,7 @@ quantitation_plot_widths <- unlist(lapply(seq_along(quantitation_rows), function
       length(quantitation_rows[[row_index]]))
 }))
 quantitation_plots <- lapply(quantitation_cards, prepare_quantitation_plot)
-if (isTRUE(params$embed_pseudocolor_pdf_downloads)) {
+if (isTRUE(report_params$embed_pseudocolor_pdf_downloads)) {
   quantitation_canvas <- cowplot::plot_grid(
     plotlist = quantitation_plots, ncol = 2L, align = "hv"
   )
@@ -629,7 +643,7 @@ for (row_index in seq_along(quantitation_rows)) {
         facs_report_heading_label(card$title), '</h4>\n', sep = "")
     cat('<p class="sample-caption">',
         facs_report_heading_label(card$detail), '</p>\n', sep = "")
-    if (isTRUE(params$embed_pseudocolor_pdf_downloads)) {
+    if (isTRUE(report_params$embed_pseudocolor_pdf_downloads)) {
       quantitation_link <- facs_report_embedded_plot_pdf_link(
         compact_plot, paste0(caption_id, ".pdf"),
         width = plot_width, height = quantitation_legend$figure_height,
@@ -673,7 +687,7 @@ gating_cards <- facs_report_edu_gating_cards(
   analysis,
   all_events = if (!is.null(model_all_events)) model_all_events else flowjo_all_events,
   dna_height_channel = if (is_model_derived) NULL else
-    params$flowjo_dna_height_channel,
+    report_params$flowjo_dna_height_channel,
   display_offsets = stats::setNames(
     report$display_offset_qc$display_offset,
     report$display_offset_qc$prefix
@@ -702,7 +716,7 @@ for (gating_index in seq_along(gating_cards)) {
       ' · G1: ', format(gating_card$g1_n, big.mark = ","),
       ' · EdU+: ', format(gating_card$edu_positive_n, big.mark = ","),
       '</p>\n', sep = "")
-  if (isTRUE(params$embed_pseudocolor_pdf_downloads)) {
+  if (isTRUE(report_params$embed_pseudocolor_pdf_downloads)) {
     gating_link <- facs_report_embedded_plot_pdf_link(
       gating_card$plot, paste0(gating_card$prefix, "-gating.pdf"),
       width = 9, height = 3.25,
@@ -742,7 +756,7 @@ for (gating_card in gating_cards) {
       ' · Display offset: ',
       format(gating_card$background_display_offset, digits = 5,
              scientific = FALSE), '</p>\n', sep = "")
-  if (isTRUE(params$embed_pseudocolor_pdf_downloads)) {
+  if (isTRUE(report_params$embed_pseudocolor_pdf_downloads)) {
     background_link <- facs_report_embedded_plot_pdf_link(
       gating_card$background_plot,
       paste0(gating_card$prefix, "-background-comparison.pdf"),
@@ -789,7 +803,7 @@ for (s_phase_index in seq_along(s_phase_cards)) {
       ' · Mid S: ', format(s_phase_card$mid_s_n, big.mark = ","),
       ' · Late S: ', format(s_phase_card$late_s_n, big.mark = ","),
       '</p>\n', sep = "")
-  if (isTRUE(params$embed_pseudocolor_pdf_downloads)) {
+  if (isTRUE(report_params$embed_pseudocolor_pdf_downloads)) {
     s_phase_link <- facs_report_embedded_plot_pdf_link(
       s_phase_card$plot, paste0(s_phase_card$prefix, "-s-phase-populations.pdf"),
       width = 3, height = 3,
@@ -899,7 +913,7 @@ cat("\n\n</details>")
 ```{r}
 #| label: provenance
 #| results: asis
-if (isTRUE(params$show_audit_tables)) {
+if (isTRUE(report_params$show_audit_tables)) {
   cat("**Path disclosure enabled:** full validated input paths are shown because `show_audit_tables: true` was explicitly requested. Review the report before sharing it.\n\n")
   cat("### Display-offset audit\n\n")
   cat(facs_report_compact_table(report$display_offset_qc))

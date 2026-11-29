@@ -13,6 +13,12 @@
   PE-H`). Cytometers that label every channel that way made the flag unusable.
   The PnN alias is now taken as the first whitespace-delimited token regardless
   of how many words follow it; duplicate aliases are still refused.
+- Fixed `facs_edu_standard_v2.qmd`, which died with
+  ``Error in `params$flowjo_all_events_dir <- all_events_dir` `` whenever its
+  settings came from the documented `report:` configuration block. Quarto locks
+  `params`, so the block's values are now resolved into a separate list. A
+  `report:` block may also set only some keys; the remaining `params` defaults
+  are left alone instead of being blanked.
 
 - Bundle the complete `frozen_edu_models_v1` model collection, including the
   exact approved Single Cells and G1 frozen rules and a manifest linking them
