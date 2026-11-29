@@ -146,6 +146,15 @@ Custom geometry may be supplied through `s_phase_bins`, `g1_x_range`,
 `g2m_x_range`, `negative_y_range`, and `s_phase_y_range`. Ranges must contain
 two increasing finite numbers.
 
+`negative_y_range` and `s_phase_y_range` are read on the scale the panels plot.
+When they are omitted, EdU analyses split the two bands at the acquisition's own
+fitted EdU boundary, so the overlay agrees with the EdU percentages the report
+states. Only the legacy `pseudocolor_signal: normalized` display falls back to
+the historical split at `2.5 * dna_2n_value`. Supplying either range explicitly
+pins both bands and disables the fitted split, so an explicit range written for
+the normalized scale must be rewritten before it is used with the default
+background-subtracted display.
+
 `quant_reference_condition` is not a background control. It is an optional
 experimental condition used only after background subtraction, so reported
 medians can be expressed relative to that condition. Technical acquisitions

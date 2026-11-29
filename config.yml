@@ -164,6 +164,10 @@ show_gate_assignment: false
 #   late:  [1620, 1975]
 # g1_x_range: [775, 1225]           # DNA window for the G1 gate
 # g2m_x_range: [1675, 2125]         # centered at 1.9x the normalized G1 position
+# Band split for the phase-gate overlay, read on the scale the panels plot.
+# Leave both unset (the default) and EdU analyses split at the acquisition's
+# own fitted EdU boundary. The values below are legacy normalized-scale
+# examples and are wrong for the default background-subtracted display.
 # negative_y_range: [500, 2500]     # low-signal band (G1 / G2M gates)
 # s_phase_y_range: [2500, 80000]    # high-signal band (S gates)
 

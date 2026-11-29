@@ -41,6 +41,49 @@ analysis_y_limits <- function(analysis, rows = analysis_display_rows(analysis)) 
   )
 }
 
+# The value that separates the non-replicating band from the S band, on the
+# scale the EdU panels actually plot.
+#
+# The historical default is 2.5 * dna_2n_value, which is meaningful only for the
+# legacy *normalized* signal: there the 2N DNA value sets the scale of both
+# axes. With `pseudocolor_signal: background_subtracted` the y axis carries
+# background-subtracted fluorescence, where that constant is an arbitrary
+# number many fold below the data. Use the package's own per-acquisition fitted
+# EdU boundary instead -- the same quantity that already defines the computed
+# polygon overlay and the reported EdU percentages -- so the rectangles agree
+# with the classification the report states.
+#
+# `edu_boundary_bgsub` is constant within an acquisition (one fitted cutoff per
+# sample), so the across-sample median is a single representative boundary for
+# the one rectangle table shared by every panel. Returns NULL when the fitted
+# boundary is unavailable, when the configuration pins the bands explicitly, or
+# when the boundary does not fall strictly inside the displayed range; the
+# caller then keeps the legacy constant.
+analysis_edu_signal_threshold <- function(analysis, y_limits) {
+  config <- analysis$config
+  if (!identical(config$plot_type, "edu")) return(NULL)
+  if (!identical(config$pseudocolor_signal %||% "background_subtracted",
+                 "background_subtracted")) {
+    return(NULL)
+  }
+  if (!is.null(config$negative_y_range) || !is.null(config$s_phase_y_range)) {
+    return(NULL)
+  }
+  boundaries <- unlist(lapply(analysis$normalized_data, function(sample) {
+    value <- sample$data$edu_boundary_bgsub
+    if (is.null(value)) return(numeric(0))
+    value <- value[is.finite(value)]
+    if (!length(value)) numeric(0) else stats::median(value)
+  }), use.names = FALSE)
+  if (!length(boundaries)) return(NULL)
+  threshold <- stats::median(boundaries)
+  if (!is.finite(threshold) || threshold <= y_limits[[1]] ||
+      threshold >= y_limits[[2]]) {
+    return(NULL)
+  }
+  threshold
+}
+
 analysis_gate_rectangles <- function(analysis, y_limits) {
   config <- analysis$config
   numeric_or_null <- function(value) {
@@ -54,7 +97,8 @@ analysis_gate_rectangles <- function(analysis, y_limits) {
       negative_y_range = numeric_or_null(config$negative_y_range),
       s_phase_y_range = numeric_or_null(config$s_phase_y_range),
       dna_2n_value = config$dna_2n_value,
-      y_limits = y_limits
+      y_limits = y_limits,
+      signal_threshold = analysis_edu_signal_threshold(analysis, y_limits)
     )
   } else if (config$plot_type == "poi") {
     make_dna_phase_gates(
