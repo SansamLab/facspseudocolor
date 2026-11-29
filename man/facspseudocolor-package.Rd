@@ -14,5 +14,10 @@ an optional, external Python preprocessing step.
 \author{
 \strong{Maintainer}: Chris Sansam \email{sansamcl@gmail.com}
 
+Authors:
+\itemize{
+  \item Chris Sansam \email{sansamcl@gmail.com}
+}
+
 }
 \keyword{internal}

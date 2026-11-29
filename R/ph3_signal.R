@@ -512,6 +512,8 @@ ph3_signal_sample_table <- function(model, acquisition) {
 #' This internal Slice 3 helper preserves the validated event memberships and
 #' derives only acquisition and biological-sample signal values. It performs no
 #' plotting, writing, statistics, or display offset calculation.
+#'
+#' @noRd
 derive_ph3_signal_outcomes <- function(model) {
   events <- ph3_validate_signal_model(model)
   acquisition <- ph3_signal_acquisition_table(model, events)

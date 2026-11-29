@@ -396,11 +396,7 @@ analyze_facs_experiment <- function(config, data_dir = NULL) {
   }
 }
 
-#' Validate provenance for experimental model-derived EdU gate inputs
-#'
-#' @param analysis A completed `facs_analysis` in EdU mode.
-#' @param manifest_path Explicit path to `model-gating-manifest.json`.
-#' @return An invisible data frame describing the verified input artifacts.
+# Internal: SHA-256 of a file's bytes, as a lowercase hex string.
 facs_sha256_file <- function(path) {
   paste0(as.character(openssl::sha256(file(path))), collapse = "")
 }
@@ -425,7 +421,8 @@ facs_read_hashed_csv <- function(path, maximum_bytes = 512 * 1024^2) {
   )
 }
 
-#' @export
+# Internal: reached only through validate_edu_model_gate_manifest(), which is
+# the exported entry point and dispatches on the configured gating profile.
 validate_edu_frozen_model_gate_manifest <- function(analysis, manifest_path) {
   if (!inherits(analysis, "facs_analysis") ||
       !identical(analysis$config$plot_type, "edu")) {
@@ -890,10 +887,13 @@ validate_documented_model_manifest_header <- function(manifest, expected_mapping
 
 #' Validate provenance for experimental model-derived EdU gate inputs
 #'
+#' Internal: reached only through [validate_edu_model_gate_manifest()], which is
+#' the exported entry point and dispatches on the configured gating profile.
+#'
 #' @param analysis A completed `facs_analysis` in EdU mode.
 #' @param manifest_path Explicit path to `model-gating-manifest.json`.
 #' @return An invisible data frame describing the verified input artifacts.
-#' @export
+#' @noRd
 validate_edu_documented_model_gate_manifest <- function(analysis, manifest_path) {
   read_once <- function(path, maximum_bytes = 512 * 1024^2) {
     info <- file.info(path)

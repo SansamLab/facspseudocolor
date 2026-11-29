@@ -285,6 +285,8 @@ ph3_report_model_summary_row <- function(data, by_basis = FALSE) {
 #' This internal helper derives only the four owner-confirmed panel data model.
 #' It does not render plots, write files, calculate display offsets, or run
 #' inferential statistics.
+#'
+#' @noRd
 derive_ph3_condition_report_model <- function(model) {
   if (!inherits(model, "ph3_output_model") || is.null(model$signal_outcomes) ||
       !is.data.frame(model$outcomes) || !identical(model$outcomes$outcome_id, c("A", "B", "C", "D"))) {

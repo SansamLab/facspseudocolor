@@ -14,11 +14,11 @@ plot_ph3_condition_report(analysis, appearance = NULL, appearance_file = NULL)
 \item{appearance_file}{Optional YAML appearance file.}
 }
 \value{
-A named list containing four editable ggplots and the validated report-model
-tables that supplied them.
+A named list containing four editable ggplots and the validated
+report-model tables used to render them.
 }
 \description{
-Consumes the validated pH3 condition report model and writes no files. It does
-not recalculate events, gates, thresholds, background correction, reference
-ratios, or condition summaries.
+This function consumes the validated Slice 4 report model only. It does not
+recalculate events, gates, thresholds, background correction, reference
+ratios, or condition summaries, and writes no files.
 }
