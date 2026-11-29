@@ -40,11 +40,38 @@ class FlowjoExportPlanTests(unittest.TestCase):
         ])
         self.assertEqual(list(raw.columns), labels)
 
-    def test_raw_pnn_aliases_reject_duplicate_or_malformed_labels(self):
+    def test_multi_word_pns_labels_resolve_to_their_pnn_alias(self):
+        # FlowKit composes "{PnN} {PnS}", and PnS is free text written by
+        # whoever configured the cytometer. Multi-word PnS labels are ordinary,
+        # not malformed: these spellings come from a real instrument that
+        # labels every channel this way (SansamLab/facspseudocolor#43).
+        labels = [
+            "FSC-A SYNTHETIC Forward Scatter",
+            "FL2-A Propidium Iodide PE-A",
+            "FL2-H Propidium Iodide PE-H",
+            "FL4-A Alexa-647 APC-A",
+            "FL4-H Alexa 647 APC-H",
+            "Time",
+        ]
+        raw = pd.DataFrame([range(len(labels))], columns=labels)
+        aliased = raw_pnn_aliases(raw)
+        self.assertEqual(
+            list(aliased.columns),
+            ["FSC-A", "FL2-A", "FL2-H", "FL4-A", "FL4-H", "Time"],
+        )
+        self.assertEqual(list(raw.columns), labels)
+
+    def test_raw_pnn_aliases_reject_duplicate_or_unusable_labels(self):
         valid = ["FSC-H SYNTHETIC", "FL2-A PE-A", "FL4-A APC-A"]
         for labels in (
+            # Two columns collapsing to one PnN alias.
             [valid[0], "FSC-H DUPLICATE", valid[2]],
-            ["invalid label with spaces", *valid[1:]],
+            # Two multi-word PnS labels over the same PnN.
+            ["FL2-A Propidium Iodide PE-A", "FL2-A Propidium Iodide PE-A copy",
+             valid[2]],
+            # No PnN token at all.
+            ["", *valid[1:]],
+            [" SYNTHETIC leading space", *valid[1:]],
         ):
             with self.subTest(labels=labels):
                 with self.assertRaisesRegex(RuntimeError, "PnN alias"):

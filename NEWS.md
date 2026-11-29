@@ -8,6 +8,11 @@
   explicitly. The legacy normalized display and explicit configured ranges are
   unchanged. EdU percentages and levels were never affected: they come from the
   fitted boundary and the DNA-content regions, not from these rectangles.
+- Fixed `export_flowjo_populations.py --raw-compatible-columns`, which rejected
+  any FlowKit column whose PnS label contained a space (`FL2-H Propidium Iodide
+  PE-H`). Cytometers that label every channel that way made the flag unusable.
+  The PnN alias is now taken as the first whitespace-delimited token regardless
+  of how many words follow it; duplicate aliases are still refused.
 
 - Bundle the complete `frozen_edu_models_v1` model collection, including the
   exact approved Single Cells and G1 frozen rules and a manifest linking them

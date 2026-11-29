@@ -209,6 +209,14 @@ The Python exporter writes raw detector values selected by
 `dna_source_channel` and `target_source_channel`, renaming them to the configured
 R-facing column names.
 
+`--raw-compatible-columns` additionally copies every raw measurement under its
+exact FCS PnN alias. FlowKit composes a column name as `{PnN} {PnS}`, and the
+FCS keyword PnS is free text, so it may contain spaces
+(`FL2-H Propidium Iodide PE-H`). The PnN alias is the first
+whitespace-delimited token; everything after it is the PnS label and is
+discarded. Two columns that collapse to the same PnN alias are refused, because
+the resulting frame could not identify its own channels.
+
 ## Sample mapping
 
 Each YAML sample defines:

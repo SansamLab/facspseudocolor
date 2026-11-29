@@ -208,9 +208,15 @@ def raw_pnn_aliases(frame: pd.DataFrame) -> pd.DataFrame:
     """
     raw = frame.drop(columns=["sample_id"], errors="ignore").copy()
     aliases: list[str] = []
-    label_pattern = re.compile(
-        r"^([^ ]+)(?: ([A-Za-z0-9][A-Za-z0-9+_.()/:~-]*))?$"
-    )
+    # FlowKit composes a column name as "{PnN} {PnS}" when the FCS keyword PnS
+    # is present.  PnS is free text written by whoever configured the
+    # cytometer, so it routinely contains spaces ("FL2-H Propidium Iodide
+    # PE-H", "FL4-A Alexa-647 APC-A").  The PnN alias is the first
+    # whitespace-delimited token; everything after it is the PnS label and is
+    # discarded.  The duplicate check below is what actually guards the
+    # result: two columns collapsing to the same PnN is the failure that
+    # matters, not an unexpected PnS spelling.
+    label_pattern = re.compile(r"^(\S+)(?:\s+\S.*)?$")
     for column in raw.columns:
         label = str(column)
         match = label_pattern.fullmatch(label)
