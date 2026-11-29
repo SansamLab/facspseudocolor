@@ -1282,3 +1282,38 @@ test_that("S-phase cards use established regional assignments for every sample",
   expect_error(facs_report_edu_s_phase_cards(analysis, report, max_points = 0),
                "established regional gates")
 })
+
+test_that("standard v2 never assigns to Quarto's locked params", {
+  # Quarto locks `params`, so `params$x <- value` is a hard render error
+  # (SansamLab/facspseudocolor#44). The documented `report:` configuration
+  # block must therefore be resolved into a separate list.
+  text <- readLines(edu_report_resource("facs_edu_standard_v2.qmd"),
+                    warn = FALSE)
+
+  assignments <- grep("params\\$[A-Za-z0-9_.]+\\s*<-", text, value = TRUE)
+  assignments <- assignments[!grepl("report_params\\$[A-Za-z0-9_.]+\\s*<-",
+                                    assignments)]
+  expect_identical(assignments, character(0))
+  expect_false(any(grepl("params[[", text, fixed = TRUE) &
+                     !grepl("report_params[[", text, fixed = TRUE)))
+
+  # The resolved list exists and every report: key is routed into it.
+  expect_true(any(grepl("report_params <- as.list(params)", text,
+                        fixed = TRUE)))
+  expect_true(any(grepl("report_params$flowjo_all_events_dir <- all_events_dir",
+                        text, fixed = TRUE)))
+
+  # A report: block that omits a key must leave the params default alone.
+  expect_true(any(grepl("if (is.null(value)) next", text, fixed = TRUE)))
+
+  # The frozen YAML parameter contract is unchanged.
+  for (parameter in c("config", "analysis_rds", "model_gate_manifest",
+                      "flowjo_all_events_dir", "flowjo_dna_height_channel",
+                      "show_audit_tables", "show_apex_comparison_toggle",
+                      "show_phase_gate_toggle",
+                      "embed_pseudocolor_pdf_downloads",
+                      "max_condition_columns", "min_panel_width")) {
+    expect_true(any(grepl(paste0("^  ", parameter, ": "), text)),
+                info = parameter)
+  }
+})

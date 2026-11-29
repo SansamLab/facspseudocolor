@@ -229,6 +229,11 @@ report:
 uses `dna_height_channel` only for the DNA-H-versus-DNA-A all-events view. These
 settings do not create or validate FlowJo exports.
 
+Every key is optional. A key the block omits keeps the report's own parameter
+default, so a `report:` block may set only what it needs. The same settings may
+instead be passed as `-P` Quarto parameters; the `report:` block takes
+precedence over a `-P` value for the keys it sets.
+
 ## Output policy
 
 The package never invents missing output destinations and refuses to overwrite
