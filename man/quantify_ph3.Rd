@@ -7,7 +7,8 @@
 quantify_ph3(analysis)
 }
 \arguments{
-\item{analysis}{A PH3-mode \code{facs_analysis}.}
+\item{analysis}{A PH3-mode \code{facs_analysis} using the explicit legacy
+count-only input profile.}
 }
 \value{
 The updated analysis with \code{quantitation$ph3}.
@@ -15,5 +16,6 @@ The updated analysis with \code{quantitation$ph3}.
 \description{
 Every percentage uses all Single Cell events from the same sample as its
 denominator. PH3-positive events outside the explicit DNA gates, including
-nonfinite DNA values, are retained as \code{Unassigned}.
+nonfinite DNA values, are retained as \code{Unassigned}. This legacy quantitation
+is unavailable for production direct-identity analyses.
 }
