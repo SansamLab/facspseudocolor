@@ -87,6 +87,15 @@ make_phase_windows <- function(
 
 # Five 2D rectangular gates for counting cells (percentages). Non-replicating
 # G1/G2M gates use the low-signal band; S gates use the high-signal band.
+#
+# `signal_threshold` is the signal value that separates the two bands. Its
+# default, 2.5 * dna_2n_value, belongs to the legacy *normalized* signal, where
+# the 2N DNA value fixes the scale. Background-subtracted panels plot a signal
+# whose units are unrelated to `dna_2n_value`, so callers working on that scale
+# must supply the separating value themselves -- see
+# `analysis_edu_signal_threshold()`, which takes it from the per-acquisition
+# fitted EdU boundary. Explicit `negative_y_range` / `s_phase_y_range` always
+# win over both.
 make_rectangular_phase_gates <- function(
     s_phase_bins = NULL,
     g1_x_range = NULL,
@@ -94,11 +103,24 @@ make_rectangular_phase_gates <- function(
     negative_y_range = NULL,
     s_phase_y_range = NULL,
     dna_2n_value = 1000,
-    y_limits = c(500, 80000)
+    y_limits = c(500, 80000),
+    signal_threshold = NULL
 ) {
   if (is.null(g1_x_range))  g1_x_range  <- c(0.775, 1.225) * dna_2n_value
   if (is.null(g2m_x_range)) g2m_x_range <- c(1.675, 2.125) * dna_2n_value
-  threshold <- 2.5 * dna_2n_value
+  threshold <- if (is.null(signal_threshold)) {
+    2.5 * dna_2n_value
+  } else {
+    if (!is.numeric(signal_threshold) || length(signal_threshold) != 1L ||
+        !is.finite(signal_threshold)) {
+      stop("`signal_threshold` must be one finite number.", call. = FALSE)
+    }
+    if (signal_threshold <= y_limits[[1]] || signal_threshold >= y_limits[[2]]) {
+      stop("`signal_threshold` must fall strictly inside `y_limits`.",
+           call. = FALSE)
+    }
+    as.numeric(signal_threshold)
+  }
   if (is.null(negative_y_range)) negative_y_range <- c(y_limits[[1]], threshold)
   if (is.null(s_phase_y_range))  s_phase_y_range  <- c(threshold, y_limits[[2]])
   g1_x_range <- as.numeric(unlist(g1_x_range))

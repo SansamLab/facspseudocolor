@@ -1,5 +1,14 @@
 # facspseudocolor 0.2.0.9000
 
+- Fixed the EdU phase-gate overlay, which was drawn on the legacy normalized
+  scale while the panels plot background-subtracted signal, so `show_phase_gates`
+  put the boxes far below the data. The two bands now split at the acquisition's
+  own fitted EdU boundary whenever `pseudocolor_signal` is
+  `background_subtracted` and `negative_y_range` / `s_phase_y_range` are not set
+  explicitly. The legacy normalized display and explicit configured ranges are
+  unchanged. EdU percentages and levels were never affected: they come from the
+  fitted boundary and the DNA-content regions, not from these rectangles.
+
 - Bundle the complete `frozen_edu_models_v1` model collection, including the
   exact approved Single Cells and G1 frozen rules and a manifest linking them
   to the portable EdU-positive model.
